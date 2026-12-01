@@ -4,7 +4,7 @@ import { scratchControl, SCRATCH_RETURN_SECONDS } from "./scratch-control";
 import { renderViewTransitionSound, VIEW_TRANSITION_MS, VIEW_TRANSITION_LEVEL } from "./view-transition-sound";
 import { createMasterOutput } from "./audio-master";
 import { renderLiveReturnSound, LIVE_RETURN_SOUND_SECONDS, LIVE_RETURN_SOUND_LEVEL } from "./live-return-sound";
-import { themeForProfile, motifInstrument, renderThemeVoice, type ThemeVoice } from "./theme-voice";
+import { themeForProfile, motifInstrument, soundingDuration, renderThemeVoice, type ThemeVoice } from "./theme-voice";
 import { cloudMotif, deriveCloudTonality } from "./cloud-harmony";
 import { deriveCloudSound } from "./cloud-sound";
 import { deriveTerrainSound, terrainChord } from "./terrain-sound";
@@ -918,7 +918,7 @@ export class EarthAudioEngine {
       const duration = beat * (ambient ? (f.tonality === "minor" ? 2.5 : 1.6) : ornament ? .32 : .8);
       const level = ambient ? .065 : ornament ? .032 : .06;
       this.motifVoice(time, midiToHz(midi), level, profile, duration);
-      this.recordDiagnostic("motif", time, [midi], level, profile, duration, ornament ? `${instrument} / ORNAMENT` : instrument);
+      this.recordDiagnostic("motif", time, [midi], level, profile, soundingDuration(themeForProfile(profile), duration), ornament ? `${instrument} / ORNAMENT` : instrument);
       this.onLayer?.({ layer: "motif", level });
     }
     if (score.kickSteps.includes(step)) {
@@ -1028,7 +1028,7 @@ export class EarthAudioEngine {
       const level = motif.anchor ? .18 : .105 + sky.complexity * .035;
       this.motifVoice(time, midiToHz(midi), level, profile, duration, motifStyle);
       if (!motifOnly) this.earthSampleVoice(time, "motif", .085 + relief * .055, .24 + sky.variance * .22);
-      this.recordDiagnostic("motif", time, [midi], level, profile, duration, instrument);
+      this.recordDiagnostic("motif", time, [midi], level, profile, soundingDuration(motifStyle === "themed" ? themeForProfile(profile) : null, duration), instrument);
       this.onLayer?.({ layer: "motif", level });
     }
 

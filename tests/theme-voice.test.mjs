@@ -13,7 +13,7 @@ function magnitude(samples, hz, rate, start=.09, end=.25) {
 }
 
 test('theme notes have bounded finite output and silent endpoints at common browser sample rates',()=>{
-  for(const theme of ['harp','water']) for(const rate of [44100,48000]) for(const hz of [196,440,1568]) {
+  for(const theme of ['harp','water','wood','reed','staccatoReed']) for(const rate of [44100,48000]) for(const hz of [196,440,1568]) {
     const data=renderThemeVoice(theme,hz,.6,rate);
     assert.equal(data.length,Math.ceil(.6*rate));
     assert.equal(Math.abs(data[0]),0); assert.equal(Math.abs(data.at(-1)),0);
@@ -43,9 +43,28 @@ test('harp and water settle on the requested musical pitch but have distinct det
   }
 });
 
-test('the first prototype maps only forest and ocean, with an identifiable original comparison',()=>{
-  assert.equal(themeForProfile('vegetated'),'harp'); assert.equal(themeForProfile('ocean'),'water');
-  for(const profile of ['arid','mixed','cloud'])assert.equal(themeForProfile(profile),null);
-  assert.match(motifInstrument('vegetated'),/ハープ/);assert.match(motifInstrument('ocean'),/水滴/);
+test('four surfaces have distinct motif instruments, with an identifiable original comparison',()=>{
+  assert.equal(themeForProfile('vegetated'),'reed'); assert.equal(themeForProfile('ocean'),'water');
+  assert.equal(themeForProfile('arid'),'staccatoReed'); assert.equal(themeForProfile('mixed'),'wood');
+  assert.equal(themeForProfile('cloud'),null);
+  assert.match(motifInstrument('vegetated'),/リード/);assert.match(motifInstrument('ocean'),/水滴/);
   assert.equal(motifInstrument('vegetated','original'),motifInstrument('ocean','original'));
+});
+
+test('forest reed sustains its phrase after the wooden bar has decayed', () => {
+  const rate = 48000;
+  const tail = theme => renderThemeVoice(theme, 330, .8, rate).slice(rate * .4, rate * .5);
+  assert.ok(rms(tail('reed')) > rms(tail('wood')) * 3);
+});
+
+test('dry reed leaves silence between notes while the forest reed carries on', () => {
+  for (const duration of [.128, .48, 1.2]) {
+    const rate = 48000;
+    const dry = renderThemeVoice('staccatoReed', 330, duration, rate);
+    const forest = renderThemeVoice('reed', 330, duration, rate);
+    const stop = Math.ceil(Math.min(.15, duration * .38) * rate);
+    assert.ok(rms(dry.slice(0, stop)) > .05);
+    assert.ok(dry.slice(stop).every(sample => sample === 0));
+    assert.ok(rms(forest.slice(stop)) > .02);
+  }
 });

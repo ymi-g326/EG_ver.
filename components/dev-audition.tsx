@@ -28,7 +28,7 @@ export default function DevAudition({ selected, playing, settings, modifiers, on
           <div className="dev-audition-presets" role="group" aria-label="試聴する音の範囲">
             <button type="button" aria-pressed={!modifiers.motifOnly} onClick={()=>onModifiers({...modifiers,motifOnly:false},true)}>全体を聴く</button>
             <button type="button" aria-pressed={!!modifiers.motifOnly} onClick={()=>onModifiers({...modifiers,motifOnly:true},true)}>主旋律だけ</button></div>
-          <small>森は弦を弾くハープ、海は水滴・泡を合成した音。同じBPM・雲量で以前の音色と比較できます。乾燥地・その他の陸地は従来の音です。</small>
+          <small>同じBPM・雲量で、地表ごとの主旋律と以前のFM音色を比較できます。</small>
         </fieldset>
         <button className="dev-audition-play" type="button" onClick={onTogglePlayback}>{playing?'試聴を一時停止':'試聴を再生'}</button>
         <fieldset><legend>山岳・起伏</legend><div className="dev-audition-presets" role="group" aria-label="試聴の起伏">

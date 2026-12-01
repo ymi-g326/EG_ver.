@@ -155,9 +155,9 @@ const VOICE_DRIVERS: Record<AudioLayer, string> = {
 const VOICE_TIMBRES: Record<SurfaceType, Record<AudioLayer, string>> = {
   "OPEN OCEAN": { motif: "WATER DROPS", pad: "OCEAN FIELD", bass: "TIDAL SUB", pulse: "SURF CUT" },
   "CLOUD SYSTEM": { motif: "RAIN GRAIN", pad: "STORM FIELD", bass: "THUNDER SUB", pulse: "RAIN CUT" },
-  "ARID LAND": { motif: "WIND WHISTLE", pad: "DRY WIND FIELD", bass: "DUNE SUB", pulse: "SAND CUT" },
-  "VEGETATED LAND": { motif: "FOREST HARP", pad: "FOREST FIELD", bass: "WOOD SUB", pulse: "LEAF CUT" },
-  "MIXED TERRAIN": { motif: "STONE PING", pad: "ROCK RESONANCE", bass: "STONE SUB", pulse: "ROCK HIT" },
+  "ARID LAND": { motif: "STACCATO REED", pad: "DRY WIND FIELD", bass: "DUNE SUB", pulse: "SAND CUT" },
+  "VEGETATED LAND": { motif: "FOREST REED", pad: "FOREST FIELD", bass: "WOOD SUB", pulse: "LEAF CUT" },
+  "MIXED TERRAIN": { motif: "WOOD MALLET", pad: "ROCK RESONANCE", bass: "STONE SUB", pulse: "ROCK HIT" },
 };
 const SURFACE_PROFILES: Record<SurfaceType, EarthSurfaceProfile> = {
   "OPEN OCEAN": "ocean",
