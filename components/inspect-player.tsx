@@ -1,5 +1,7 @@
 "use client";
 
+import ListeningSwitch from "./listening-switch";
+import { ClimateToggle, ClimateKey, type ClimateLayer } from "./climate-controls";
 import { appPath } from "@/lib/app-path";
 
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
@@ -17,6 +19,7 @@ import { utcTime, type InspectPosition } from "@/lib/inspect-data";
 
 type Props = InspectDataProps & {
   active: boolean; orbitPaths?: {past:string;future:string}; contourRef?: RefObject<HTMLCanvasElement|null>;
+  climate?: ClimateLayer;
   clouds?: boolean; onClouds?: (enabled:boolean) => void;
   features: AudioFeatures; point: GeoPoint | null; satellite?: GeoPoint | null;
   mode: "live" | "explore" | "local" | "audition"; playing: boolean; ready: boolean;
@@ -74,7 +77,8 @@ export default function InspectPlayer(p: Props) {
         <div className="v2-inspect-map-heading"><h1>{known?names[f.earthProfile]:"Finding Earth."}</h1></div>
         <div className="v2-map-controls" aria-label="地図の表示レイヤー">{([
           ["grid","GRID"],["equator","EQ 0°"],["orbit","TRACK"],["coverage",`${site.minimumElevation}° MASK`],["texture","TEXTURE"],
-        ] as const).map(([key,label])=><button key={key} type="button" aria-pressed={layers[key]} disabled={key==="texture"&&!p.observation} onClick={()=>setLayers(current=>({...current,[key]:!current[key]}))}>{label}</button>)}</div>
+        ] as const).map(([key,label])=><button key={key} type="button" aria-pressed={layers[key]} disabled={key==="texture"&&!p.observation} onClick={()=>setLayers(current=>({...current,[key]:!current[key]}))}>{label}</button>)}{p.climate && <ClimateToggle layer={p.climate}/>}</div>
+        <ClimateKey layer={p.climate}/>
         <div className="v2-map-navigation" aria-label="地図の拡大と中心"><label className="v2-map-zoom"><span>ZOOM</span><input type="range" min="1" max="4" step="0.1" value={mapBounds.scale} aria-label="地図の拡大率" aria-valuetext={`${mapBounds.scale.toFixed(1)}倍`} style={{"--map-zoom-fill":`${(mapBounds.scale-1)/3*100}%`} as CSSProperties} onChange={event=>zoom(Number(event.target.value))}/><output>×{mapBounds.scale.toFixed(1)}</output></label><button type="button" onClick={()=>setMapView({zoom:1,center:{latitude:0,longitude:0}})}>WORLD</button><button type="button" disabled={!p.satellite} onClick={()=>{if(p.satellite)setMapView({zoom:3,center:p.satellite});}}>SAT</button><button type="button" onClick={()=>setMapView({zoom:3,center:site})}>REF</button></div>
         <div className="v2-inspect-map-frame"><div className="v2-map-longitudes" aria-label="経度目盛り">{mapBounds.longitudes.map((n,i)=><span key={i}>{num(n,0)}°</span>)}</div><div className="v2-map-latitudes" aria-label="緯度目盛り">{mapBounds.latitudes.map((n,i)=><span key={i}>{num(n,0)}°</span>)}</div><div className="v2-inspect-map" title="拡大中はドラッグで移動。ダブルクリックで参照地点を指定。演奏地点は変わりません。"
           onPointerDown={event=>{if(mapBounds.scale<=1||pan.current)return;pan.current={id:event.pointerId,x:event.clientX,y:event.clientY,center:mapBounds.center};event.currentTarget.setPointerCapture(event.pointerId);}}
@@ -86,6 +90,7 @@ export default function InspectPlayer(p: Props) {
           <svg viewBox={`${mapBounds.x} ${mapBounds.y} ${mapBounds.size} ${mapBounds.size}`} preserveAspectRatio="none" role="img" aria-label={p.point?`演奏地点 ${num(p.point.latitude,2)}, ${num(p.point.longitude,2)}`:'合成風景・実際の演奏地点なし'}>
           {layers.grid&&<g>{[16.67,33.33,50,66.67,83.33].map(n=><path key={`lon${n}`} d={`M${n} 0V100`} className="v2-map-grid"/>)}{[25,50,75].map(n=><path key={`lat${n}`} d={`M0 ${n}H100`} className="v2-map-grid"/>)}</g>}
           <path d={WORLD_LAND_PATH} className="v2-map-land"/>
+          {p.climate?.map?.map(group => <path key={group.color} d={group.path} stroke={group.color} strokeWidth={.48} strokeLinecap="round" fill="none"/>)}
           {layers.equator&&<path d="M0 50H100" className="v2-map-equator"/>}
           {layers.coverage&&coverage&&<path d={coverage} className="v2-map-coverage"/>}
           {layers.orbit&&p.orbitPaths&&<g className="v2-map-orbit"><path d={p.orbitPaths.past} className="v2-map-orbit-past"/><path d={p.orbitPaths.future} className="v2-map-orbit-future"/>
@@ -102,6 +107,6 @@ export default function InspectPlayer(p: Props) {
       </section>
       <InspectPanels {...p} diagnostics={diagnostics} site={site} onSite={setSite} inspection={inspection} />
     </section>
-    <footer className="v2-inspect-footer"><button className="v2-play-button" type="button" onClick={p.onToggle} disabled={!p.ready&&!p.playing} aria-label={p.playing?'演奏を一時停止':'地球を聴く'}>{p.playing?<Pause size={20}/>:<Play size={20}/>}</button><span className="v2-eyebrow">{p.playing?'NOW PLAYING':p.ready?'READY':'CONNECTING'} · {p.listeningMode.toUpperCase()}</span>{p.onListeningMode&&<div className="v2-inspect-style" role="group" aria-label="音のスタイル">{(["ambient","groove"] as const).map(mode=><button key={mode} type="button" aria-pressed={p.listeningMode===mode} onClick={()=>p.onListeningMode?.(mode)}>{mode.toUpperCase()}</button>)}</div>}{p.tempo&&p.onTempo&&<details className="v2-inspect-tempo"><summary>{num(p.runtime?.bpm,0)} BPM · {p.tempo.mode.toUpperCase()}</summary><div><button type="button" aria-pressed={p.tempo.mode==='auto'} onClick={()=>p.onTempo?.({...p.tempo!,mode:p.tempo!.mode==='auto'?'manual':'auto'})}>{p.tempo.mode==='auto'?'AUTO / WIND':'MANUAL'}</button><label>手動BPM <input aria-label="手動BPM" type="range" min="80" max="150" value={p.tempo.manualBpm} disabled={p.tempo.mode!=='manual'} onChange={e=>p.onTempo?.({mode:'manual',manualBpm:Number(e.target.value)})}/><output>{p.tempo.manualBpm}</output></label></div></details>}<label className="v2-volume"><Volume2 size={16}/><span className="v2-sr-only">音量</span><input type="range" min="0" max="100" value={p.volume} style={{"--range-fill":`${p.volume}%`} as CSSProperties} onChange={e=>p.onVolume(Number(e.target.value))}/><output>{p.volume}</output></label><span className="v2-inspect-output"><Radio size={13}/>{num(diagnostics?.outputDb)} dBFS</span></footer>
+    <footer className="v2-inspect-footer"><button className="v2-play-button" type="button" onClick={p.onToggle} disabled={!p.ready&&!p.playing} aria-label={p.playing?'演奏を一時停止':'地球を聴く'}>{p.playing?<Pause size={20}/>:<Play size={20}/>}</button><span className="v2-eyebrow">{p.playing?'NOW PLAYING':p.ready?'READY':'CONNECTING'} · {p.listeningMode.toUpperCase()}</span>{p.onListeningMode&&<ListeningSwitch mode={p.listeningMode} onChange={p.onListeningMode}/>}{p.tempo&&p.onTempo&&<details className="v2-inspect-tempo"><summary>{num(p.runtime?.bpm,0)} BPM · {p.tempo.mode.toUpperCase()}</summary><div><button type="button" aria-pressed={p.tempo.mode==='auto'} onClick={()=>p.onTempo?.({...p.tempo!,mode:p.tempo!.mode==='auto'?'manual':'auto'})}>{p.tempo.mode==='auto'?'AUTO / WIND':'MANUAL'}</button><label>手動BPM <input aria-label="手動BPM" type="range" min="80" max="150" value={p.tempo.manualBpm} disabled={p.tempo.mode!=='manual'} onChange={e=>p.onTempo?.({mode:'manual',manualBpm:Number(e.target.value)})}/><output>{p.tempo.manualBpm}</output></label></div></details>}<label className="v2-volume"><Volume2 size={16}/><span className="v2-sr-only">音量</span><input type="range" min="0" max="100" value={p.volume} style={{"--range-fill":`${p.volume}%`} as CSSProperties} onChange={e=>p.onVolume(Number(e.target.value))}/><output>{p.volume}</output></label><span className="v2-inspect-output"><Radio size={13}/>{num(diagnostics?.outputDb)} dBFS</span></footer>
   </main>;
 }

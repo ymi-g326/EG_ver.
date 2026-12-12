@@ -1,12 +1,14 @@
 "use client";
 
+import ListeningSwitch from "./listening-switch";
+import { ClimateToggle, ClimateKey, type ClimateLayer } from "./climate-controls";
 import { appPath } from "@/lib/app-path";
 
 import { useEffect, useRef, useState, useCallback, useId, type CSSProperties, type RefObject } from "react";
 import { ArrowUpRight, AudioLines, Cloud, Info, LocateFixed, Pause, Play, Radio, RotateCcw, SlidersHorizontal, Volume2, Wind, X } from "lucide-react";
 import { VOICE_COLORS } from "@/lib/voice-colors";
 import type { OrbitalPoint } from "@/lib/globe-atmosphere";
-import { useStyleFeedback, useScratchFeedback } from "@/components/style-feedback";
+import { useScratchFeedback } from "@/components/style-feedback";
 import type { ScratchWaveSource } from "@/lib/scratch-feedback";
 import StartupStatus from "@/components/startup-status";
 import type { StartupConnection } from "@/lib/startup-progress";
@@ -25,6 +27,7 @@ type Props = {
   position: (GeoPoint & { altitude?: number }) | null;
   track?: { past: OrbitalPoint[]; future: OrbitalPoint[] };
   cloudImageRef?: RefObject<HTMLImageElement|null>;
+  climate?: ClimateLayer;
   clouds?: boolean; onClouds?: (enabled:boolean) => void;
   playing: boolean;
   ready: boolean;
@@ -76,7 +79,6 @@ export default function GroovePlayer(props: Props) {
   const [soundMenuOpen, setSoundMenuOpen] = useState(false);
   const soundMenuId = useId();
   const soundMenuButton = useRef<HTMLButtonElement>(null);
-  const styleFeedback = useStyleFeedback();
   const scratchFeedback = useScratchFeedback();
   const scratchWave = useCallback((source: ScratchWaveSource) => {
     const mode = latest.current.listeningMode;
@@ -201,8 +203,9 @@ export default function GroovePlayer(props: Props) {
     <section className="v2-listening-room" aria-label="地球のレコードプレイヤー">
       <div className="v2-record-side">
         {props.startup && !props.ready && !props.explore && <StartupStatus connection={props.startup} onRetry={props.onRetry} />}
-        <div className="v2-record-topline"><span>EARTH SIDE / {local ? "LOCAL COLLECTION" : props.explore ? "EXPLORE" : "TEN-KOH 2"}</span><div className="v2-globe-options">{!local && <button type="button" aria-pressed={clouds} onClick={()=>props.onClouds?.(!clouds)} title="NASA観測画像の白い領域を薄く重ねます。雪や氷も含みます。音は変わりません。"><Cloud size={13}/> CLOUDS {clouds?"ON":"OFF"}</button>}</div></div>
-        <RecordGlobe clouds={clouds && !local} cloudImageRef={props.cloudImageRef} position={local ? null : props.position} track={local ? undefined : props.track} playing={props.playing} centerToken={centerToken} followPosition={!local && followingLive} onViewInteraction={leaveLive} onScratch={scratch} onScratchWave={scratchWave} listeningPoint={props.explore?.point} onViewChange={viewChanged} canExplore={!!props.onExplore} onScratchStart={props.onScratchStart} onScratchRelease={props.onScratchRelease} onScratchEnd={props.onScratchEnd} />
+        <div className="v2-record-topline"><span>EARTH SIDE / {local ? "LOCAL COLLECTION" : props.explore ? "EXPLORE" : "TEN-KOH 2"}</span><div className="v2-globe-options">{!local && <button type="button" aria-pressed={clouds} onClick={()=>props.onClouds?.(!clouds)} title="NASA観測画像の白い領域を薄く重ねます。雪や氷も含みます。音は変わりません。"><Cloud size={13}/> CLOUDS {clouds?"ON":"OFF"}</button>}{props.climate && <ClimateToggle layer={props.climate}/>}</div></div>
+        <ClimateKey layer={props.climate}/>
+        <RecordGlobe climate={props.climate?.map} clouds={clouds && !local} cloudImageRef={props.cloudImageRef} position={local ? null : props.position} track={local ? undefined : props.track} playing={props.playing} centerToken={centerToken} followPosition={!local && followingLive} onViewInteraction={leaveLive} onScratch={scratch} onScratchWave={scratchWave} listeningPoint={props.explore?.point} onViewChange={viewChanged} canExplore={!!props.onExplore} onScratchStart={props.onScratchStart} onScratchRelease={props.onScratchRelease} onScratchEnd={props.onScratchEnd} />
         <div className="v2-mobile-now"><span>{local ? "LOCAL / SYNTHETIC" : props.explore ? "EXPLORE" : "LIVE / TEN-KOH 2"}</span><strong>{loaded ? landscape.name : "PREPARING"}</strong></div>
         <div className="v2-touch-controls"><div>
           <span className="v2-eyebrow">{props.playing ? "RECORD" : "GLOBE"}</span>
@@ -224,7 +227,7 @@ export default function GroovePlayer(props: Props) {
         </div>
         </div>
         <section className="v2-primary-controls" aria-label="再生と音のスタイル">
-        <div className="v2-mix-choice"><span className="v2-eyebrow">LISTENING STYLE</span><div role="group" aria-label="音のスタイル"><button type="button" aria-pressed={props.listeningMode === "ambient"} onClick={event => { if (props.listeningMode === "ambient") return; props.onListeningMode("ambient"); styleFeedback("ambient", event.currentTarget); }}>AMBIENT</button><button type="button" aria-pressed={props.listeningMode === "groove"} onClick={event => { if (props.listeningMode === "groove") return; props.onListeningMode("groove"); styleFeedback("groove", event.currentTarget); }}>GROOVE</button></div><p>{props.listeningMode === "ambient" ? "自然音に、ゆっくりほどける旋律。" : "地球の風景に、穏やかなビートを。"}</p></div>
+        <div className="v2-mix-choice"><span className="v2-eyebrow">LISTENING STYLE</span><ListeningSwitch mode={props.listeningMode} onChange={props.onListeningMode}/><p>{props.listeningMode === "ambient" ? "自然音に、ゆっくりほどける旋律。" : "地球の風景に、穏やかなビートを。"}</p></div>
       <div className="v2-play-group"><button className="v2-play-button" type="button" aria-label={props.playing ? "停止して地球儀にする" : "再生してレコードにする"} aria-pressed={props.playing} disabled={!loaded && !props.playing} onClick={toggleRecord}>{props.playing ? <Pause size={23} fill="currentColor" /> : <Play size={23} fill="currentColor" />}</button><div><strong>{props.playing ? "Let the Earth play." : "Press play. Stay a while."}</strong><span role="status">{props.status}</span></div></div>
           <button ref={soundMenuButton} className="v2-mobile-menu" type="button" aria-label="音と再生の詳細設定" aria-expanded={soundMenuOpen} aria-controls={soundMenuId} onClick={() => setSoundMenuOpen(value => !value)}><SlidersHorizontal size={20} /></button>
         <div className="v2-secondary-controls" id={soundMenuId}>
@@ -255,6 +258,6 @@ export default function GroovePlayer(props: Props) {
 
     <footer className="v2-footer"><div><Radio size={14} /><span>{local ? "OFFLINE COLLECTION · SYNTHETIC LANDSCAPES" : coordinates ? `${coordinateText(coordinates)} · ${props.explore ? "SELECTED LISTENING POINT" : "ESTIMATED SATELLITE POSITION"}` : props.explore ? "READING SELECTED LANDSCAPE" : "TEN-KOH 2 / NORAD 68261"}</span></div><nav aria-label="データモード">{props.onLive ? <button type="button" aria-pressed={!props.explore} onClick={returnLive}>LIVE</button> : <a href={appPath("/")}>LIVE</a>}<a href={appPath("/local/")} aria-current={local ? "page" : undefined}>LOCAL</a>{process.env.NODE_ENV === "development" && <a href="http://127.0.0.1:3301/">SERVER ↗</a>}</nav></footer>
 
-    <dialog ref={infoRef} className="v2-about" aria-labelledby="v2-about-title"><button type="button" aria-label="説明を閉じる" className="v2-about-close" onClick={() => infoRef.current?.close()}><X size={21} /></button><p className="v2-eyebrow">EARTH GROOVE / VOL. 02</p><h2 id="v2-about-title">地球をレコードに、<br />衛星を針に。</h2><p>流れ続ける音楽を聴き、ときどき、その音に触れる。地表の風景で音色、雲で長短調、風で速さが変わります。</p><p>地球をドラッグすると、地球儀が回りながら直前の約2秒の音をスクラッチします。停止中に場所を選んで再生するとEXPLOREに切り替わり、その地点の風景から音楽を作ります。「てんこう2に帰還」で衛星の現在位置へ戻ります。操作中は通常の演奏を消し、スクラッチ音だけを聴かせます。手を離すと慣性に合わせて音が変化し、止まり切る前から通常の演奏へ溶けて戻ります。停止中は地球儀として回せます。再生を始めると中央の場所を聴き続けます。再生中にスクラッチすると、手を離した回転の勢いを引き継いで待たずに衛星へ帰還します。停止中は自動帰還しません。音声処理に非対応の端末では合成音のプレビューになります。</p><p>軌道は取得した衛星高度で地表から離して描いています。CLOUDSはNASA観測画像の明るく白い領域を抽出した表示で、雪・氷も含みます。表示のON/OFFは演奏に影響しません。</p><p>衛星の位置は公開軌道から推定。地表画像はNASAの観測、気象は地表のモデルデータです。この音楽は地上で生成しており、衛星から直接受信した音ではありません。</p>{!local && <p>地表画像の観測日：{props.observation ?? "未取得"}<br />気象モデル時刻：{props.weatherTime ?? "未取得"}</p>}<p>自然音：<a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.label} / {source.creator} · CC0 ↗</a></p><button type="button" className="v2-inspect-link" onClick={() => { infoRef.current?.close(); props.onInspect(); }}>データと音の仕組みを見る <ArrowUpRight size={16} /></button></dialog>
+    <dialog ref={infoRef} className="v2-about" aria-labelledby="v2-about-title"><button type="button" aria-label="説明を閉じる" className="v2-about-close" onClick={() => infoRef.current?.close()}><X size={21} /></button><p className="v2-eyebrow">EARTH GROOVE / VOL. 02</p><h2 id="v2-about-title">地球をレコードに、<br />衛星を針に。</h2><p>流れ続ける音楽を聴き、ときどき、その音に触れる。地表の風景で音色、雲で長短調、風で速さが変わります。</p><p>地球をドラッグすると、地球儀が回りながら直前の約2秒の音をスクラッチします。停止中に場所を選んで再生するとEXPLOREに切り替わり、その地点の風景から音楽を作ります。「てんこう2に帰還」で衛星の現在位置へ戻ります。操作中は通常の演奏を消し、スクラッチ音だけを聴かせます。手を離すと慣性に合わせて音が変化し、止まり切る前から通常の演奏へ溶けて戻ります。停止中は地球儀として回せます。再生を始めると中央の場所を聴き続けます。再生中にスクラッチすると、手を離した回転の勢いを引き継いで待たずに衛星へ帰還します。停止中は自動帰還しません。音声処理に非対応の端末では合成音のプレビューになります。</p><p>軌道は取得した衛星高度で地表から離して描いています。CLOUDSはNASA観測画像の明るく白い領域を抽出した表示で、雪・氷も含みます。CLIMATEは地表音の分布を4°間隔で示します。陸ではESA WorldCover 2021で周辺の樹木分類が過半ならForest。ほかの陸は観測画像でDryとLandに分けます。表示の切り替えは演奏に影響しません。</p><p>衛星の位置は公開軌道から推定。地表画像はNASAの観測、気象は地表のモデルデータです。この音楽は地上で生成しており、衛星から直接受信した音ではありません。</p>{!local && <p>地表画像の観測日：{props.observation ?? "未取得"}<br />気象モデル時刻：{props.weatherTime ?? "未取得"}</p>}<p>自然音：<a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.label} / {source.creator} · CC0 ↗</a></p><button type="button" className="v2-inspect-link" onClick={() => { infoRef.current?.close(); props.onInspect(); }}>データと音の仕組みを見る <ArrowUpRight size={16} /></button></dialog>
   </main>;
 }

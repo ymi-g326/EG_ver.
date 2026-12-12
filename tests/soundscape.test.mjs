@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeReadWindow, chooseGround } from '../lib/surface-analysis.ts';
+import { analyzeReadWindow, chooseGround, UNKNOWN_GROUND } from '../lib/surface-analysis.ts';
 import { isLandAt } from '../lib/land-mask.ts';
 import { deriveCloudSound } from '../lib/cloud-sound.ts';
 import { deriveCloudTonality, cloudMotif } from '../lib/cloud-harmony.ts';
@@ -30,6 +30,21 @@ test('clouds do not replace the ocean/forest with a cloud instrument, and obscur
   assert.equal(chooseGround(false,hidden,forest).profile,'ocean');
   assert.equal(chooseGround(false,clear).profile,'ocean');
   assert.equal(chooseGround(true,analyzeReadWindow(windowWith([180,120,50]),4).features).profile,'arid');
+});
+test('WorldCover sets the forest instrument through cloud and prevents green fields or recent forest memory from becoming forest', () => {
+  const green = analyzeReadWindow(windowWith([30,110,40]),4).features;
+  const cloudy = analyzeReadWindow(windowWith([30,110,40],16),4).features;
+  const forestCell = {percent: 82, majority: true}, fieldCell = {percent: 12, majority: false};
+  const forest = chooseGround(true, cloudy, undefined, forestCell);
+  assert.equal(forest.profile, 'vegetated');
+  const field = chooseGround(true, green, undefined, fieldCell);
+  assert.equal(field.profile, 'mixed');
+  const leaving = chooseGround(true, cloudy, chooseGround(true, green, undefined, forestCell), fieldCell);
+  assert.equal(leaving.profile, 'mixed');
+  assert.deepEqual(leaving.ground, UNKNOWN_GROUND);
+  assert.deepEqual(chooseGround(true, cloudy, field, forestCell).ground, UNKNOWN_GROUND);
+  assert.deepEqual(chooseGround(true, cloudy, field, fieldCell).ground, field.ground);
+  assert.equal(chooseGround(false, cloudy, forest, forestCell).profile, 'ocean');
 });
 test('cloud amount, boundaries and tonal texture are measured separately; delta remains a whole-image change', () => {
   const clear=analyzeReadWindow(windowWith([20,50,100]),4);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, type PointerEvent, type KeyboardEvent, type RefObject } from "react";
+import { paintClimate, type ClimateMap } from "@/lib/climate-layer";
 import { cloudAlpha, globeTextureSample, projectOrbit, type OrbitalPoint } from "@/lib/globe-atmosphere";
 import { geoPath } from "d3-geo";
 import { GLOBE_LAND, globeLandProjection } from "@/lib/globe-land";
@@ -19,6 +20,7 @@ const EQUATOR = Array.from({ length: 361 }, (_, i) => ({ latitude: 0, longitude:
 
 type Props = {
   position: OrbitalPoint | null;
+  climate?: ClimateMap | null;
   clouds: boolean; cloudImageRef?: RefObject<HTMLImageElement|null>;
   track?: { past: OrbitalPoint[]; future: OrbitalPoint[] };
   playing: boolean;
@@ -242,6 +244,7 @@ export default function RecordGlobe(props: Props) {
       context.beginPath(); landPath(GLOBE_LAND);
       context.fillStyle = "#627f76"; context.fill();
       context.strokeStyle = "rgba(183,211,195,.14)"; context.lineWidth = .4; context.stroke();
+      if (state.climate) paintClimate(context, state.climate, view.longitude, view.latitude, radius);
       const line = (points: GeoPoint[], color: string, behind = false, dashed = false) => {
         context.beginPath(); let open = false;
         for (const point of points) {

@@ -606,3 +606,19 @@
   .v2-style-wave { mix-blend-mode:normal; }
 }
 @media(max-width:360px) { .v2-views .v2-brand img { width:88px; } }
+
+/* Ground-sound samples and their legend share the orbit display's dark background. */
+.v2-climate-key { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; margin:4px 0; color:#cfddd9; font:10px/1.3 monospace; }
+.v2-climate-key span, .v2-map-controls button:has(svg) { display:inline-flex; align-items:center; gap:5px; }
+.v2-climate-key i { width:7px; height:7px; background:currentColor; border-radius:2px; box-shadow:0 0 5px currentColor; }
+.groove-v2 button.v2-style-switch { position:relative; isolation:isolate; display:inline-grid; grid-template-columns:1fr 1fr; align-items:center; min-width:118px; min-height:34px; padding:3px; border:1px solid #85b99b66; border-radius:100px; background:#0c1916; color:#98b3a3; font:10px/1 monospace; letter-spacing:.05em; }
+.v2-style-switch::before { content:""; position:absolute; z-index:-1; inset:3px auto 3px 3px; width:calc(50% - 3px); border-radius:inherit; background:#b8ef88; box-shadow:0 0 6px #a6fa7944; transition:transform .2s ease-out; }
+.v2-style-switch[aria-checked="true"]::before { transform:translateX(100%); }
+.v2-style-switch span { padding:0 6px; text-align:center; }
+.v2-style-switch[aria-checked="false"] span:first-child, .v2-style-switch[aria-checked="true"] span:last-child { color:#112113; font-weight:bold; }
+.v2-mix-choice > .v2-style-switch { margin-top:6px; }
+@media(max-width:700px) {
+  .v2-primary-controls .v2-mix-choice .v2-style-switch { min-height:44px; width:100%; margin:0; }
+  .v2-record-topline { flex-wrap:wrap; align-items:center; }
+}
+@media(prefers-reduced-motion:reduce) { .v2-style-switch::before { transition:none; } }

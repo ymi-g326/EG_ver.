@@ -1,5 +1,6 @@
 "use client";
 
+import { treeCoverAt } from "@/lib/worldcover";
 import { useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import type { AudioDiagnostics, AudioFeatures, AudioLayer, ListeningMode } from "@/lib/audio-engine";
 import type { TempoRuntime } from "@/lib/audio-tempo";
@@ -51,6 +52,7 @@ export default function InspectPanels(p: Props) {
   const id = useId();
   const f = p.features, orbit = p.orbit, position = p.satelliteState, env = p.environment;
   const elements = orbitElements(orbit);
+  const trees = p.point ? treeCoverAt(p.point.latitude, p.point.longitude) : null;
   const synthetic = p.mode === "local" || p.mode === "audition";
   const known = p.ready || p.playing;
   const currentScore = p.listeningMode !== "original" && f.source !== "audition";
@@ -88,6 +90,7 @@ export default function InspectPanels(p: Props) {
         <div className="v2-inspect-panel-title"><span>ENVIRONMENT</span><b>{synthetic ? "SYNTHETIC" : p.mode === "explore" ? "SELECTED POINT" : "SATELLITE NADIR"}</b></div>
         {synthetic ? <p className="v2-inspect-note">合成条件の試聴中。実際の地点の観測値としては表示しません。</p> : <>
           <Row label="地表画像" value={p.observation ?? "—"} kind="公開観測画像">NASA GIBS / NOAA-20 VIIRS Corrected Reflectance True Color。アプリは全世界1440×720画素の画像を取得し、約6°四方を40×40点で解析します。撮影瞬間を示す時刻は取得していません。てんこう2のカメラ画像ではありません。<br/><a href="https://worldview.earthdata.nasa.gov/" target="_blank" rel="noreferrer">NASA Worldview ↗</a></Row>
+          <Row label="周辺の樹木分類" value={trees ? `約${trees.percent}%` : "データなし"} kind="ESA WorldCover 2021">直下の0.5°区画で、有効な土地被覆サンプルのうち樹木に分類された面積の推定割合です。陸上で過半ならForestを演奏します。欠測区画は観測画像による判定を使います。<br/>© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. EG用に集計。<br/><a href="https://doi.org/10.5281/zenodo.7254221" target="_blank" rel="noreferrer">WorldCover v200 ↗</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0 ↗</a></Row>
           <Row label="画像の雲候補" value={`${num(p.imageCloud == null ? null : p.imageCloud * 100, 0)} %`} kind="画像解析">明るく彩度の低い画素の割合。雪・氷・砂などを含む可能性があり、気象学的な雲量の測定値ではありません。</Row>
           <Row label="モデル雲量" value={`${num(env?.cloudCover, 0)} %`} kind="気象モデル">Open-Meteoのcloud_cover。対象時刻：{utcTime(env?.weatherModelTime)}。画像と同時刻のデータとは限りません。</Row>
           <Row label="地上10 mの風速 / 風向" value={`${num(env?.windSpeed)} m/s · ${num(env?.windDirection, 0)}°`} kind="気象モデル">wind_speed_10m / wind_direction_10m。衛星高度の風ではありません。風向は風が吹いてくる方位。API要求地点は演奏地点の緯度・経度を1°単位に丸めています。</Row>
@@ -111,7 +114,7 @@ export default function InspectPanels(p: Props) {
         {!currentScore && <p className="v2-inspect-note">従来エンジンによる比較試聴中。通常のAMBIENT／GROOVEとは発音規則が異なります。実際の発音は下の記録で確認できます。</p>}
         <Row label="風 → テンポ" value={`${num(known ? f.wind : null)} m/s → ${num(p.runtime?.bpm, 0)} BPM`} kind={p.runtime?.mode === "manual" ? "手動指定" : p.runtime?.source === "held" || p.runtime?.source === "waiting" ? "風欠測" : "音楽用変換"}>AUTO：風速0 / 3 / 6 / 10 / 15 / 20 m/sを80 / 95 / 110 / 125 / 140 / 150 BPMへ区間補間。AMBIENTは全体を80–100へ縮小。GROOVEは80–150。目標：{num(p.runtime?.targetBpm, 0)} BPM。AUTOは最大10 BPM/秒で移行。風欠測時は直前値を維持し、初回は80。MANUALは風に連動しません。</Row>
         <Row label="音楽用雲指標 → 調性" value={`${num(known ? f.cloud : null, 2)} → ${known ? f.tonality.toUpperCase() : "—"}`} kind="音楽用変換">画像の雲候補率とモデル雲量を平均。モデル欠測時は画像のみ。0.35以下で長調、0.65以上で短調、その間は前の調性を保持。気象・感情の科学的分類ではなくEGの作曲ルールです。</Row>
-        <Row label="地表 → 楽器" value={known ? motifInstrument(f.earthProfile, f.motifStyle) : "—"} kind={synthetic ? "合成条件" : "画像・地図から推定"}>植生は伸びるリード、海は水滴・泡、乾燥地は短く切るリード、その他の陸は木琴。自然音の背景は事前録音素材で、現地からの生中継ではありません。</Row>
+        <Row label="地表 → 楽器" value={known ? motifInstrument(f.earthProfile, f.motifStyle) : "—"} kind={synthetic ? "合成条件" : "土地被覆・画像・地図"}>植生は伸びるリード、海は水滴・泡、乾燥地は短く切るリード、その他の陸は木琴。自然音の背景は事前録音素材で、現地からの生中継ではありません。</Row>
         {currentScore && <><Row label="模様 → 装飾" value={`${num(known ? frame?.activity ?? score.detail : null, 2)} → ${known ? frame?.ornamentNotesPerBar ?? score.ornamentSteps.length : "—"} notes/bar`} kind="音楽用変換">海：雲の質感×0.55＋雲の輪郭×0.45。陸：地表の輪郭×0.7＋地表のばらつき×0.3。GROOVEの追加装飾は最大4音/小節。AMBIENTとBREATH区間は装飾なし。</Row>
         <Row label="起伏 → 音域" value={known ? terrain.leap ? "+12 st (phrase)" : "FLOW" : "—"} kind="音楽用変換">海陸比率で重み付けした起伏が0.4を超えると、4小節に1度、メロディーを1オクターブ上げる。標高でも基準音を最大4半音上げます。</Row>
         <Row label="明るさ → 基準音" value={known ? `MIDI ${frame?.baseMidi ?? 40 + Math.round((f.groundBrightness ?? f.brightness) * 7) + terrain.heightLift}` : "—"} kind="音楽用変換">基準音＝40＋round(地表の明るさ×7)＋標高による上昇。和音の進行やメロディーの音程はこの基準から決めます。</Row>

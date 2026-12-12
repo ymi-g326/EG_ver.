@@ -34,14 +34,24 @@ test('selected land uses its own imagery, wind, cloud and relief; missing weathe
   const size = 4, pixels = new Uint8ClampedArray(size * size * 4);
   for (let i = 0; i < pixels.length; i += 4) pixels.set([30, 130, 45, 255], i);
   const visual = analyzeReadWindow(pixels, size).features;
-  const point = { latitude: 45, longitude: 10 };
+  const point = { latitude: .47, longitude: 21.85 };
   const weather = { temperature: 4, cloudCover: 100, windSpeed: 15, waveHeight: null, isDay: 1 };
-  const terrain = { latitude: 45, longitude: 10, elevation: 1800, range: 1300, relief: .7, source: 'fixture', fetchedAt: '2026-11-04T00:00:00Z' };
+  const terrain = { ...point, elevation: 1800, range: 1300, relief: .7, source: 'fixture', fetchedAt: '2026-11-04T00:00:00Z' };
   const forest = exploreFeatures(point, visual, true, 1, weather, terrain);
   assert.equal(forest.source, 'explore'); assert.equal(forest.earthProfile, 'vegetated');
   assert.equal(forest.wind, 15); assert.equal(forest.terrainRelief, .7);
   const sea = exploreFeatures({ latitude: -10, longitude: -130 }, visual, false, 0, null, null);
   assert.equal(sea.earthProfile, 'ocean'); assert.equal(sea.wind, null); assert.equal(sea.terrainRelief, null);
-  assert.equal(sea.latitude, -10); assert.equal(forest.latitude, 45);
+  assert.equal(sea.latitude, -10); assert.equal(forest.latitude, point.latitude);
   sea.cloud = .9; assert.notEqual(forest.cloud, .9);
+});
+
+test('bundled tree-cover grid resolves mapped tropical woodland and grassland, wraps longitude and preserves no-data', async () => {
+  const {treeCoverAt} = await import(moduleUrl(new URL('../lib/worldcover.ts', import.meta.url)));
+  for (const [lat, lon] of [[.47, 21.85], [-4.74, -72.36]]) assert.equal(treeCoverAt(lat, lon)?.majority, true);
+  assert.equal(treeCoverAt(47,112)?.majority, false);
+  assert.equal(treeCoverAt(23,20)?.majority, false);
+  assert.deepEqual(treeCoverAt(-4.74,287.64), treeCoverAt(-4.74,-72.36));
+  assert.equal(treeCoverAt(-90, 0), null);
+  assert.equal(treeCoverAt(NaN, 0), null);
 });

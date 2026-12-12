@@ -19,6 +19,14 @@ GitHub Pagesの公開元は `gh-pages` ブランチのルート。`main` には�
 公開データAPIには認証なしGET用のCORSヘッダーを付ける。LOCALは外部APIを利用しない。
 検索除外の指定はPages版にも維持する。
 
+## 地表音と樹木分布
+
+LIVE・EXPLORE・CLIMATEは同梱の0.5°区画を参照します。海陸地図を優先し、陸上でWorldCoverの樹木クラス（10）が区画の有効サンプル面積の50%を超えたときにForestを選びます。ほかの陸ではNASA観測画像の地表色からDry / Landを推定し、土地被覆が欠測なら従来の植生を含む画像判定を使います。LOCAL・固定試聴には各場面の合成条件を使用します。
+
+データは **Zanaga et al. (2022), ESA WorldCover 10 m 2021 v200**。© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. [原データ](https://doi.org/10.5281/zenodo.7254221) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
+
+EGでは公式COGの最小解像度の分類画像を緯度別の面積で重み付けして集計しています。表示する整数割合は概算で、過半の判定には丸め前の値を使います。更新用の `scripts/build-worldcover-grid.py` はNumPy、Pillow、curlを使用します。通常のビルドや演奏時にダウンロードは発生しません（樹木分布のみ）。
+
 ## 起動
 
 - `pnpm dev`：PF管理 http://127.0.0.1:3301/ と PF本体 http://127.0.0.1:3300/

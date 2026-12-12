@@ -1,3 +1,4 @@
+import { treeCoverAt } from "./worldcover";
 import type { AudioFeatures, Tonality } from "./audio-engine";
 import type { GeoPoint } from "./globe-geometry";
 import { chooseGround, type VisualFeatures } from "./surface-analysis";
@@ -29,8 +30,9 @@ export function imageWindow(pixels: Uint8ClampedArray, width: number, height: nu
 }
 
 export function exploreFeatures(point: GeoPoint, visual: VisualFeatures, isLand: boolean, landFraction: number, weather: ExploreWeather | null, terrain: TerrainData | null, previous: Tonality = "major"): AudioFeatures {
-  const ground = chooseGround(isLand, visual);
-  const land = chooseGround(true, visual);
+  const trees = treeCoverAt(point.latitude, point.longitude);
+  const ground = chooseGround(isLand, visual, undefined, trees);
+  const land = isLand ? ground : chooseGround(true, visual, undefined, trees);
   const cloud = Math.min(1, Math.max(0, (visual.cloud + (weather?.cloudCover == null ? visual.cloud : weather.cloudCover / 100)) / 2));
   return {
     ...visual, groundBrightness: ground.ground.brightness, groundSaturation: ground.ground.saturation,

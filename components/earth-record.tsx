@@ -1,5 +1,6 @@
 "use client";
 
+import { treeCoverAt } from "@/lib/worldcover";
 import { appPath, apiPath, earthRequest } from "@/lib/app-path";
 import { imageRetryDelay, ImageFailureCounter } from "@/lib/image-recovery";
 
@@ -27,6 +28,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import * as satellite from "satellite.js";
 import { recordWind, type WindReading } from "@/lib/wind-analysis";
+import { sampleClimate, type ClimateMap } from "@/lib/climate-layer";
 import DevAudition from "@/components/dev-audition";
 import { AUDITION_PRESETS, auditionFeatures } from "@/lib/audition-presets";
 import { analyzeReadWindow, chooseGround, GROUND_LABELS, UNKNOWN_GROUND, type VisualFeatures, type GroundProfile, type GroundReading } from "@/lib/surface-analysis";
@@ -322,6 +324,26 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
   const [clock, setClock] = useState("");
   const [coordinateCardSide, setCoordinateCardSide] = useState<"left" | "right">("left");
   const imageRef = useRef<HTMLImageElement>(null);
+  const [climateOn, setClimateOn] = useState(false);
+  const [loadedImage, setLoadedImage] = useState("");
+  const [sampled, setSampled] = useState<{ source: string; map: ClimateMap | null } | null>(null);
+  const climateSource = imageFailed ? "" : loadedImage;
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!climateOn || !climateSource || sampled?.source === climateSource || !image?.complete || !image.naturalWidth) return;
+    const task = new AbortController();
+    sampleClimate(image, task.signal).then(map => {
+      if (!task.signal.aborted) setSampled({ source: climateSource, map });
+    }).catch(() => {
+      if (!task.signal.aborted) setSampled({ source: climateSource, map: null });
+    });
+    return () => task.abort();
+  }, [climateOn, climateSource, sampled]);
+  const climate = {
+    enabled: climateOn, toggle: () => setClimateOn(value => !value),
+    map: climateOn && sampled?.source === climateSource ? sampled.map : null,
+    status: imageFailed || (sampled?.source === climateSource && !sampled.map) ? "地表画像を表示できません" : climateSource ? "分布を計算中…" : "地表画像を取得中…",
+  };
   const imageFailureCounter = useRef(new ImageFailureCounter());
   const reportImageFailure = useCallback(() => {
     const count = imageFailureCounter.current.report(imageAttempt);
@@ -682,14 +704,16 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
     lastPixels.current = compact;
     const cell = `${Math.floor(position.latitude / 2)}:${Math.floor(position.longitude / 2)}`;
     const land = isLandAt(position.latitude, position.longitude) ?? true;
-    const ground = chooseGround(land, analyzed, groundMemoryRef.current.get(cell));
+    const trees = treeCoverAt(position.latitude, position.longitude);
+    const ground = chooseGround(land, analyzed, groundMemoryRef.current.get(cell), trees);
     if (analyzed.clearFraction >= .25) {
       groundMemoryRef.current.delete(cell);
       groundMemoryRef.current.set(cell, ground);
       if (groundMemoryRef.current.size > 128) groundMemoryRef.current.delete(groundMemoryRef.current.keys().next().value!);
     }
     const next: ImageFeatures = { ...analyzed, ground: ground.ground, surface: GROUND_LABELS[ground.profile],
-      groundSource: ground.source, landProfile: chooseGround(true,analyzed,groundMemoryRef.current.get(cell)).profile, analyzedAt: new Date().toISOString() };
+      groundSource: ground.source, landProfile: land ? ground.profile : chooseGround(true, analyzed, groundMemoryRef.current.get(cell), trees).profile,
+      analyzedAt: new Date().toISOString() };
     setFeatures(next);
   }, [position]);
 
@@ -791,6 +815,7 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
     const image = imageRef.current;
     if (image?.complete && image.naturalWidth) {
       setImageReady(true);
+      setLoadedImage(imageRef.current?.currentSrc ?? "");
       window.requestAnimationFrame(renderContourMap);
     } else if (image?.complete) {
       reportImageFailure();
@@ -999,7 +1024,7 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
   };
 
   return <>
-    {player && <PlayerViews loading={(!position && orbitStatus === "connecting") || (!imageReady && !imageFailed) || (!!explorePoint && exploration.pending)} inspect={detailView} onChange={changeDetailView} touch={<GroovePlayer mode="live" features={playerFeatures} position={position} track={track} cloudImageRef={imageRef} clouds={clouds} onClouds={setClouds} playing={playing} ready={playerReady} volume={volume} levels={voiceLevels}
+    {player && <PlayerViews loading={(!position && orbitStatus === "connecting") || (!imageReady && !imageFailed) || (!!explorePoint && exploration.pending)} inspect={detailView} onChange={changeDetailView} touch={<GroovePlayer mode="live" features={playerFeatures} position={position} track={track} cloudImageRef={imageRef} climate={climate} clouds={clouds} onClouds={setClouds} playing={playing} ready={playerReady} volume={volume} levels={voiceLevels}
       startup={{ orbit: orbitStatus, positionReady: !!position, imagery: imageReady ? "ready" : imageFailed ? imageRetryDelay(imageFailures) !== null ? "retrying" : "error" : "pending" }}
       explore={explorePoint ? { point: selectedReading?.point ?? null, target: explorePoint, pending: exploration.pending, weatherPending: selectedReading?.weatherPending ?? true, error: exploration.error } : null}
       onExplore={selectExplore} onLive={returnLive} autoLiveEnabled={!detailView && !!position && !activeAudition} onLiveReturnSound={() => audioRef.current?.liveReturnSound()}
@@ -1014,7 +1039,7 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
         setImageFailures(0); setImageFailed(false); setImageAttempt(Date.now());
       }}
       needsReconnect={playing && contextState !== "running"} onReconnect={() => { audioRef.current?.start(); setPlaying(true); }} />} inspection={
-    <InspectPlayer clouds={clouds} onClouds={setClouds} features={playerFeatures}
+    <InspectPlayer climate={climate} clouds={clouds} onClouds={setClouds} features={playerFeatures}
       onListeningMode={changeListeningMode} tempo={tempoSettings} onTempo={changeTempo}
       orbit={orbitData} satelliteState={position} track={track} environment={activeAudition ? null : explorePoint ? selectedReading?.weather : environment}
       terrain={activeAudition ? null : explorePoint ? selectedReading?.terrain : terrainData}
@@ -1040,6 +1065,7 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
           setImageFailures(0);
           if (!IMAGE_ANALYSIS_ENABLED) return;
           setImageReady(true);
+          setLoadedImage(imageRef.current?.currentSrc ?? "");
           window.requestAnimationFrame(renderContourMap);
         }}
       />

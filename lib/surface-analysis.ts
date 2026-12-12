@@ -1,3 +1,4 @@
+import type { TreeCover } from "./worldcover";
 export type GroundProfile = "ocean" | "vegetated" | "arid" | "mixed";
 export type SurfaceLabel = "OPEN OCEAN" | "VEGETATED LAND" | "ARID LAND" | "MIXED TERRAIN";
 export const GROUND_LABELS: Record<GroundProfile, SurfaceLabel> = {
@@ -60,13 +61,22 @@ export function analyzeReadWindow(pixels: ArrayLike<number>, size: number, previ
   return { features, compact };
 }
 
-export function chooseGround(isLand: boolean, image: VisualFeatures, previous?: { profile: GroundProfile; ground: GroundReading }) {
+export function chooseGround(isLand: boolean, image: VisualFeatures, previous?: { profile: GroundProfile; ground: GroundReading }, trees?: TreeCover | null) {
   if (!isLand) return { profile: "ocean" as GroundProfile, ground: image.clearFraction >= .2 ? image.ground : previous?.profile === "ocean" ? previous.ground : { ...UNKNOWN_GROUND, blue: .9, brightness: .32, saturation: .38 }, source: image.clearFraction >= .2 ? "地図の海陸判定＋雲候補を除いた色" : previous?.profile === "ocean" ? "地図の海陸判定 · 近傍の直前値を保持" : "地図の海陸判定 · 基準の海の音" };
-  if (image.clearFraction < .25) return previous && previous.profile !== "ocean"
-    ? { ...previous, source: "雲で地表不明 · 近傍の直前値を保持" }
-    : { profile: "mixed" as GroundProfile, ground: { ...UNKNOWN_GROUND }, source: "雲で地表不明 · 中立の地表音" };
-  const ground = image.ground;
-  const profile: GroundProfile = ground.green > .22 && ground.saturation > .18 ? "vegetated"
+  const visible = image.clearFraction >= .25;
+  // The memory covers a wider area than WorldCover. Don't reuse the colour or
+  // instrument of a neighbouring cell across a mapped forest boundary.
+  const previousLand = previous && previous.profile !== "ocean" &&
+    (!trees || trees.majority === (previous.profile === "vegetated")) ? previous : undefined;
+  const ground = visible ? image.ground : previousLand?.ground ?? { ...UNKNOWN_GROUND };
+  if (trees?.majority) {
+    return { profile: "vegetated" as GroundProfile, ground, source: "WorldCover 2021 · 周辺の樹木分類が過半" };
+  }
+  if (!visible) {
+    return { profile: previousLand?.profile ?? "mixed", ground,
+      source: previousLand ? "雲で地表不明 · 近傍の直前値を保持" : "雲で地表不明 · 中立の地表音" };
+  }
+  const profile: GroundProfile = !trees && ground.green > .22 && ground.saturation > .18 ? "vegetated"
     : ground.warm > .3 || (ground.saturation < .25 && ground.brightness > .5) ? "arid" : "mixed";
-  return { profile, ground, source: "雲候補を除いた地表色から推定" };
+  return { profile, ground, source: trees ? "WorldCover 2021 · 樹木は半数以下、地表色でDry / Landを推定" : "樹木分布なし · 雲候補を除いた地表色から推定" };
 }
