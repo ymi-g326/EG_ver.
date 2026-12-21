@@ -1,6 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { imageRetryDelay, hasJpegEnvelope, ImageFailureCounter } from "../lib/image-recovery.ts";
+import { imageRetryDelay, hasJpegEnvelope, ImageFailureCounter, nasaImageUrl, retryImageUrl } from "../lib/image-recovery.ts";
+
+test("Pages retries use the same dated NASA raster when the proxy image is unavailable", () => {
+  const proxy = "https://example.org/api/earth-image", date = "2026-12-01";
+  const direct = new URL(retryImageUrl(proxy, date, 1, 123));
+  assert.equal(direct.href, nasaImageUrl(date));
+  assert.equal(direct.origin, "https://gibs.earthdata.nasa.gov");
+  assert.equal(direct.searchParams.get("TIME"), date);
+  assert.equal(direct.searchParams.get("LAYERS"), "VIIRS_NOAA20_CorrectedReflectance_TrueColor");
+  assert.equal(direct.searchParams.get("BBOX"), "-180,-90,180,90");
+  assert.equal(retryImageUrl(proxy, date, 2, 124), proxy + "?retry=124");
+  assert.equal(retryImageUrl(proxy, date, 3, 125), direct.href);
+  assert.equal(retryImageUrl("/api/earth-image", date, 1, 126), "/api/earth-image?retry=126");
+});
 
 test("cached-image mount checks and DOM errors count once per request, and success/manual retry resets the cycle", () => {
   const counter = new ImageFailureCounter();

@@ -1,6 +1,6 @@
 import { publicDataCors } from "@/lib/public-data-cors";
 import { NextResponse } from "next/server";
-import { hasJpegEnvelope } from "@/lib/image-recovery";
+import { hasJpegEnvelope, nasaImageUrl } from "@/lib/image-recovery";
 
 function observationDate() {
   const date = new Date();
@@ -10,23 +10,8 @@ function observationDate() {
 
 async function getData() {
   const date = observationDate();
-  const params = new URLSearchParams({
-    SERVICE: "WMS",
-    REQUEST: "GetMap",
-    VERSION: "1.1.1",
-    LAYERS: "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
-    STYLES: "",
-    FORMAT: "image/jpeg",
-    TRANSPARENT: "false",
-    HEIGHT: "720",
-    WIDTH: "1440",
-    SRS: "EPSG:4326",
-    BBOX: "-180,-90,180,90",
-    TIME: date,
-  });
-
   try {
-    const source = `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?${params}`;
+    const source = nasaImageUrl(date);
     const response = await fetch(source, {
       signal: AbortSignal.timeout(12000),
       next: { revalidate: 21600 },

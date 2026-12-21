@@ -2,7 +2,7 @@
 
 import { treeCoverAt } from "@/lib/worldcover";
 import { appPath, apiPath, earthRequest } from "@/lib/app-path";
-import { imageRetryDelay, ImageFailureCounter } from "@/lib/image-recovery";
+import { imageRetryDelay, ImageFailureCounter, retryImageUrl } from "@/lib/image-recovery";
 
 import PlayerViews from "@/components/player-views";
 import InspectPlayer from "@/components/inspect-player";
@@ -304,7 +304,7 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
   const [imageReady, setImageReady] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [imageFailures, setImageFailures] = useState(0);
-  const [imageAttempt, setImageAttempt] = useState(0);
+  const [imageAttempt, setImageAttempt] = useState({ id: 0, url: EARTH_IMAGE_URL });
   const [playing, setPlaying] = useState(false);
   const [clouds, setClouds] = useState(true);
   const [volume, setVolume] = useState(72);
@@ -346,7 +346,7 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
   };
   const imageFailureCounter = useRef(new ImageFailureCounter());
   const reportImageFailure = useCallback(() => {
-    const count = imageFailureCounter.current.report(imageAttempt);
+    const count = imageFailureCounter.current.report(imageAttempt.id);
     if (count === null) return;
     setImageFailed(true); setImageFailures(count);
   }, [imageAttempt]);
@@ -356,7 +356,8 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
     if (delay === null) return;
     const timer = window.setTimeout(() => {
       setImageFailed(false);
-      setImageAttempt(Date.now());
+      const id = Date.now();
+      setImageAttempt({ id, url: retryImageUrl(EARTH_IMAGE_URL, IMAGE_DATE, imageFailures, id) });
     }, delay);
     return () => window.clearTimeout(timer);
   }, [imageFailed, imageFailures]);
@@ -1036,7 +1037,9 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
       onRetry={() => {
         if (!position) setOrbitAttempt(value => value + 1);
         imageFailureCounter.current.reset();
-        setImageFailures(0); setImageFailed(false); setImageAttempt(Date.now());
+        const id = Date.now();
+        setImageFailures(0); setImageFailed(false);
+        setImageAttempt({ id, url: retryImageUrl(EARTH_IMAGE_URL, IMAGE_DATE, 0, id) });
       }}
       needsReconnect={playing && contextState !== "running"} onReconnect={() => { audioRef.current?.start(); setPlaying(true); }} />} inspection={
     <InspectPlayer climate={climate} clouds={clouds} onClouds={setClouds} features={playerFeatures}
@@ -1055,9 +1058,9 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
       <img
         ref={imageRef}
         className="analysis-image"
-        src={imageAttempt ? `${EARTH_IMAGE_URL}?retry=${imageAttempt}` : EARTH_IMAGE_URL}
-        alt=""
         crossOrigin="anonymous"
+        src={imageAttempt.url}
+        alt=""
         onError={reportImageFailure}
         onLoad={() => {
           setImageFailed(false);
@@ -1120,8 +1123,8 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
           <div className={`world-stage ${mapMode === "surface" ? "is-surface" : ""}`}>
             <img
               className={`world-image ${imageReady ? "ready" : ""}`}
-              src={EARTH_IMAGE_URL}
               crossOrigin="anonymous"
+              src={imageAttempt.url}
               alt={`NASA Earth observation from ${IMAGE_DATE}`}
             />
             <canvas ref={contourRef} className={`contour-map ${imageReady ? "ready" : ""}`} aria-hidden="true" />
@@ -1223,7 +1226,7 @@ export default function EarthRecord({ player = false }: { player?: boolean }) {
               <div
                 className="local-image"
                 style={{
-                  backgroundImage: `url("${EARTH_IMAGE_URL}")`,
+                  backgroundImage: imageReady ? `url("${imageAttempt.url}")` : undefined,
                   backgroundPosition: `${currentPoint.x}% ${currentPoint.y}%`,
                 }}
               />
