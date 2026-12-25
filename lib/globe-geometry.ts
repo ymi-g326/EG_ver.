@@ -2,6 +2,16 @@ export type GeoPoint = { latitude: number; longitude: number };
 export type GlobePoint = { x: number; y: number; z: number };
 const RAD = Math.PI / 180;
 
+export function globeRadius(width: number, height: number) {
+  return Math.min(width, height) * .385;
+}
+
+/** Include the record grooves in both hover and drag start. */
+export function onRecord(width: number, height: number, x: number, y: number) {
+  const radius = globeRadius(width, height) * 1.25;
+  return radius > 0 && Math.hypot(x - width / 2, y - height / 2) <= radius;
+}
+
 /** Orthographic camera; depth >= 0 is the hemisphere facing the listener. */
 export function projectGlobe(point: GeoPoint, longitude: number, latitude: number): GlobePoint {
   const phi = point.latitude * RAD;

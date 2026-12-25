@@ -73,12 +73,16 @@ export default function InspectPlayer(p: Props) {
     </header>
     <section className="v2-inspect-grid">
       <section className="v2-inspect-earth" aria-label="演奏地点">
-        <div className="v2-mode-row"><i className={`v2-signal ${p.ready?'is-ready':''}`}/>{p.pending?"HOLD":p.mode.toUpperCase()} / {p.mode==='local'||p.mode==='audition'?'SYNTHETIC':'EARTH DATA'}<span className="v2-edition">01</span></div>
+        <div className="v2-mode-row">
+          <i className={`v2-signal ${p.ready?'is-ready':''}`}/>
+          {p.pending?"HOLD":p.mode.toUpperCase()} / {p.mode==='local'||p.mode==='audition'?'SYNTHETIC':'EARTH DATA'}
+          <ClimateKey layer={p.climate}/>
+          <span className="v2-edition">01</span>
+        </div>
         <div className="v2-inspect-map-heading"><h1>{known?names[f.earthProfile]:"Finding Earth."}</h1></div>
         <div className="v2-map-controls" aria-label="地図の表示レイヤー">{([
           ["grid","GRID"],["equator","EQ 0°"],["orbit","TRACK"],["coverage",`${site.minimumElevation}° MASK`],["texture","TEXTURE"],
         ] as const).map(([key,label])=><button key={key} type="button" aria-pressed={layers[key]} disabled={key==="texture"&&!p.observation} onClick={()=>setLayers(current=>({...current,[key]:!current[key]}))}>{label}</button>)}{p.climate && <ClimateToggle layer={p.climate}/>}</div>
-        <ClimateKey layer={p.climate}/>
         <div className="v2-map-navigation" aria-label="地図の拡大と中心"><label className="v2-map-zoom"><span>ZOOM</span><input type="range" min="1" max="4" step="0.1" value={mapBounds.scale} aria-label="地図の拡大率" aria-valuetext={`${mapBounds.scale.toFixed(1)}倍`} style={{"--map-zoom-fill":`${(mapBounds.scale-1)/3*100}%`} as CSSProperties} onChange={event=>zoom(Number(event.target.value))}/><output>×{mapBounds.scale.toFixed(1)}</output></label><button type="button" onClick={()=>setMapView({zoom:1,center:{latitude:0,longitude:0}})}>WORLD</button><button type="button" disabled={!p.satellite} onClick={()=>{if(p.satellite)setMapView({zoom:3,center:p.satellite});}}>SAT</button><button type="button" onClick={()=>setMapView({zoom:3,center:site})}>REF</button></div>
         <div className="v2-inspect-map-frame"><div className="v2-map-longitudes" aria-label="経度目盛り">{mapBounds.longitudes.map((n,i)=><span key={i}>{num(n,0)}°</span>)}</div><div className="v2-map-latitudes" aria-label="緯度目盛り">{mapBounds.latitudes.map((n,i)=><span key={i}>{num(n,0)}°</span>)}</div><div className="v2-inspect-map" title="拡大中はドラッグで移動。ダブルクリックで参照地点を指定。演奏地点は変わりません。"
           onPointerDown={event=>{if(mapBounds.scale<=1||pan.current)return;pan.current={id:event.pointerId,x:event.clientX,y:event.clientY,center:mapBounds.center};event.currentTarget.setPointerCapture(event.pointerId);}}

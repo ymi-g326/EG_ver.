@@ -8,7 +8,7 @@ import { GLOBE_LAND, globeLandProjection } from "@/lib/globe-land";
 import { advanceGlobeMomentum, GlobeDragMomentum, momentumScratch, momentumSpeed, STILL_GLOBE } from "@/lib/globe-motion";
 import { liveReturnView, LIVE_RETURN_GLIDE_MS } from "@/lib/live-return";
 import { planMomentumReturn, momentumReturnView, momentumReturnMotion, type MomentumReturnPlan } from "@/lib/momentum-return";
-import { projectGlobe, scratchVelocity, rotateGlobeView, type GeoPoint } from "@/lib/globe-geometry";
+import { globeRadius, onRecord, projectGlobe, scratchVelocity, rotateGlobeView, type GeoPoint } from "@/lib/globe-geometry";
 import { ScratchWaveTracker, type ScratchWaveSource } from "@/lib/scratch-feedback";
 import { COMPACT_RENDER_QUERY, renderQuality } from "@/lib/render-quality";
 
@@ -198,7 +198,7 @@ export default function RecordGlobe(props: Props) {
       }
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       context.clearRect(0, 0, width, height);
-      const cx = width / 2, cy = height / 2, radius = Math.min(width, height) * .385;
+      const cx = width / 2, cy = height / 2, radius = globeRadius(width, height);
       const project = (point: GeoPoint) => projectGlobe(point, view.longitude, view.latitude);
       context.save();
       context.translate(cx, cy);
@@ -311,12 +311,15 @@ export default function RecordGlobe(props: Props) {
   }, [finishCoast]);
 
   const reportView = () => latest.current.onViewChange({ latitude: camera.current.latitude, longitude: ((camera.current.longitude + 180) % 360 + 360) % 360 - 180 });
+  const updateHover = (event: PointerEvent<HTMLCanvasElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const inside = onRecord(bounds.width, bounds.height, event.clientX - bounds.left, event.clientY - bounds.top);
+    event.currentTarget.toggleAttribute("data-over-record", inside && event.pointerType !== "touch");
+    return inside;
+  };
   const down = (event: PointerEvent<HTMLCanvasElement>) => {
     pointerFocus.current = true; setKeyboardFocus(false);
-    if (pointer.current) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const radius = Math.min(bounds.width, bounds.height) * .385;
-    if (Math.hypot(event.clientX - bounds.left - bounds.width / 2, event.clientY - bounds.top - bounds.height / 2) > radius * 1.25) return;
+    if (pointer.current || !updateHover(event)) return;
     manualView.current = true; recenter.current = null; setReturning(false);
     latest.current.onViewInteraction();
     pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -327,7 +330,11 @@ export default function RecordGlobe(props: Props) {
   };
   const move = (event: PointerEvent<HTMLCanvasElement>) => {
     const previous = pointer.current;
-    if (!previous || previous.id !== event.pointerId) return;
+    if (!previous) {
+      if (event.pointerType !== "touch") updateHover(event);
+      return;
+    }
+    if (previous.id !== event.pointerId) return;
     const dx = event.clientX - previous.x, dy = event.clientY - previous.y;
     const before = { ...camera.current };
     const next = rotateGlobeView(camera.current, dx, dy);
@@ -342,7 +349,7 @@ export default function RecordGlobe(props: Props) {
         Math.hypot(longitude, next.latitude - before.latitude), performance.now());
       const bounds = event.currentTarget.getBoundingClientRect();
       const cx = bounds.left + bounds.width / 2, cy = bounds.top + bounds.height / 2;
-      const radius = Math.min(bounds.width, bounds.height) * .385;
+      const radius = globeRadius(bounds.width, bounds.height);
       const distance = Math.hypot(event.clientX - cx, event.clientY - cy);
       const factor = distance ? Math.min(1, radius / distance) : 1;
       waveOrigin.current = { x: cx + (event.clientX - cx) * factor, y: cy + (event.clientY - cy) * factor };
@@ -353,6 +360,7 @@ export default function RecordGlobe(props: Props) {
   const up = (event: PointerEvent<HTMLCanvasElement>) => {
     const held = pointer.current;
     if (!held || held.id !== event.pointerId) return;
+    updateHover(event);
     pointer.current = null; setGesture(null); reportView();
     momentum.current = dragHistory.current.at(event.timeStamp);
     const speed = momentumSpeed(momentum.current);
@@ -365,6 +373,7 @@ export default function RecordGlobe(props: Props) {
   };
   const cancel = (event: PointerEvent<HTMLCanvasElement>) => {
     if (pointer.current?.id !== event.pointerId) return;
+    event.currentTarget.removeAttribute("data-over-record");
     pointer.current = null; setGesture(null); finishCoast(); reportView();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
@@ -389,6 +398,7 @@ export default function RecordGlobe(props: Props) {
 
   return <div className={`v2-globe${keyboardFocus ? " has-keyboard-focus" : ""} ${gesture ? `is-${gesture}` : ""}${coasting ? " is-coasting" : ""}${returning ? " is-returning" : ""}`}>
     <canvas ref={canvasRef} tabIndex={0} role="group" aria-label="地球儀。ドラッグまたは矢印キーで回転。再生中は回転と一緒に音をスクラッチします。停止して場所を選び、再生すると中央の土地を聴けます。" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onLostPointerCapture={cancel} onKeyDown={keyboard}
+      onPointerEnter={updateHover} onPointerLeave={event => event.currentTarget.removeAttribute("data-over-record")}
       onFocus={event => setKeyboardFocus(!pointerFocus.current && event.currentTarget.matches(":focus-visible"))}
       onBlur={() => { pointerFocus.current = false; setKeyboardFocus(false); }} />
     {returning && <span className="v2-coast-feedback" role="status">RETURNING TO LIVE</span>}

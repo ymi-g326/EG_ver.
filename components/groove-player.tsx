@@ -203,8 +203,14 @@ export default function GroovePlayer(props: Props) {
     <section className="v2-listening-room" aria-label="地球のレコードプレイヤー">
       <div className="v2-record-side">
         {props.startup && !props.ready && !props.explore && <StartupStatus connection={props.startup} onRetry={props.onRetry} />}
-        <div className="v2-record-topline"><span>EARTH SIDE / {local ? "LOCAL COLLECTION" : props.explore ? "EXPLORE" : "TEN-KOH 2"}</span><div className="v2-globe-options">{!local && <button type="button" aria-pressed={clouds} onClick={()=>props.onClouds?.(!clouds)} title="NASA観測画像の白い領域を薄く重ねます。雪や氷も含みます。音は変わりません。"><Cloud size={13}/> CLOUDS {clouds?"ON":"OFF"}</button>}{props.climate && <ClimateToggle layer={props.climate}/>}</div></div>
-        <ClimateKey layer={props.climate}/>
+        <div className="v2-record-topline">
+          <span>EARTH SIDE / {local ? "LOCAL COLLECTION" : props.explore ? "EXPLORE" : "TEN-KOH 2"}</span>
+          <ClimateKey layer={props.climate}/>
+          <div className="v2-globe-options">
+            {!local && <button type="button" aria-pressed={clouds} onClick={()=>props.onClouds?.(!clouds)} title="NASA観測画像の白い領域を薄く重ねます。雪や氷も含みます。音は変わりません。"><Cloud size={13}/> CLOUDS <span className="v2-layer-state">{clouds?"ON":"OFF"}</span></button>}
+            {props.climate && <ClimateToggle layer={props.climate}/>}
+          </div>
+        </div>
         <RecordGlobe climate={props.climate?.map} clouds={clouds && !local} cloudImageRef={props.cloudImageRef} position={local ? null : props.position} track={local ? undefined : props.track} playing={props.playing} centerToken={centerToken} followPosition={!local && followingLive} onViewInteraction={leaveLive} onScratch={scratch} onScratchWave={scratchWave} listeningPoint={props.explore?.point} onViewChange={viewChanged} canExplore={!!props.onExplore} onScratchStart={props.onScratchStart} onScratchRelease={props.onScratchRelease} onScratchEnd={props.onScratchEnd} />
         <div className="v2-mobile-now"><span>{local ? "LOCAL / SYNTHETIC" : props.explore ? "EXPLORE" : "LIVE / TEN-KOH 2"}</span><strong>{loaded ? landscape.name : "PREPARING"}</strong></div>
         <div className="v2-touch-controls"><div>

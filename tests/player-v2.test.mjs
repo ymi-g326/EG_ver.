@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { moduleUrl } from './helpers/load-typescript.mjs';
 import { fakeAudio } from './helpers/fake-audio.mjs';
-const { projectGlobe, clipHorizon, scratchVelocity } = await import(moduleUrl(new URL('../lib/globe-geometry.ts', import.meta.url)));
+const { onRecord, projectGlobe, clipHorizon, scratchVelocity } = await import(moduleUrl(new URL('../lib/globe-geometry.ts', import.meta.url)));
 const { EarthAudioEngine } = await import(moduleUrl(new URL('../lib/audio-engine.ts', import.meta.url)));
 const { LocalJourney } = await import(moduleUrl(new URL('../lib/local-journey.ts', import.meta.url)));
 const { localFeatures } = await import(moduleUrl(new URL('../lib/local-journey.ts', import.meta.url)));
@@ -26,6 +26,19 @@ test('the actual engine applies style-specific wind tempo while paused and playi
   engine.setTempo({mode:'manual',manualBpm:140});engine.setListeningMode('ambient');assert.equal(engine.getTempoStatus().bpm,140);
   engine.setTempo({mode:'auto',manualBpm:140});assert.ok(engine.getTempoStatus().bpm<100);
  }finally{engine.destroy();Object.assign(globalThis,saved);}
+});
+
+test('hover and drag start include the grooves but exclude the surrounding canvas', () => {
+  for (const scale of [1, 0.5, 1.5]) {
+    const hit = (x, y) => onRecord(452 * scale, 400 * scale, (226 + x) * scale, (200 + y) * scale);
+    assert.equal(hit(0, 0), true);
+    assert.equal(hit(185, 0), true);
+    assert.equal(hit(192.5, 0), true);
+    assert.equal(hit(193, 0), false);
+    assert.equal(hit(0, -193), false);
+    assert.equal(hit(-136, 136), true);
+    assert.equal(hit(-137, 137), false);
+  }
 });
 
 test('the camera rotates the view without modifying the geographic position; rear markers stay behind the globe', () => {

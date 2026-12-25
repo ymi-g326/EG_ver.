@@ -20,10 +20,11 @@
 .v2-icon-button { display: grid; place-items: center; background: none; border: 0; color: var(--v2-muted); padding: 8px; }
 .v2-listening-room { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 30%); gap: 4.7vw; align-items: center; max-width: 1500px; margin: auto; min-height: calc(100svh - 250px); }
 .v2-record-side { min-width: 0; }
-.v2-record-topline { display: flex; justify-content: space-between; color: var(--v2-muted); font: 9px monospace; letter-spacing: .13em; margin-top: 25px; gap: 10px; }
+.v2-record-topline { display: flex; align-items: center; flex-wrap: wrap; color: var(--v2-muted); font: 9px monospace; letter-spacing: .13em; margin-top: 25px; column-gap: 14px; }
 .v2-record-topline > span:last-child { font: 11px Arial, sans-serif; letter-spacing: .08em; }
 .v2-globe { position: relative; width: 100%; max-width: 780px; aspect-ratio: 1.13; margin: -8px auto -8px; }
-.v2-globe canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: url("/cursors/globe-open.svg") 16 16, grab; }
+.v2-globe canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: inherit; }
+.v2-globe canvas[data-over-record] { cursor: url("/cursors/globe-open.svg") 16 16, grab; }
 .v2-globe.is-rotate canvas { cursor: url("/cursors/globe-hold.svg") 16 16, grabbing; }
 .v2-globe.is-scratch canvas { cursor: url("/cursors/record-scratch.svg") 16 16, grabbing; }
 .v2-globe-caption { position: absolute; bottom: 9.5%; left: 0; width: 100%; text-align: center; pointer-events: none; color: #a8c1ae92; font: 8px monospace; letter-spacing: .25em; }
@@ -111,7 +112,6 @@
 .v2-scratch-demo { color:#b6c9b9; border:0; border-bottom:1px solid #b6c9b944; background:none; font-size:11px; padding:6px 0; }
 .v2-scratch-source { color:#8ca78e; font:8px monospace; letter-spacing:.12em; }
 .v2-touch-controls p { color:#94ad9b; font-size:11px; line-height:1.8; margin:9px 0 0; }
-.v2-globe.scratch-enabled canvas { cursor:ew-resize; }
 .v2-scratch-feedback { position:absolute; pointer-events:none; left:50%; top:50%; transform:translate(-50%,-50%); padding:12px 20px; background:#0a1814df; border:1px solid #c7f48388; color:#c7f483; font:15px monospace; letter-spacing:.12em; }
 @media(max-width:700px) { .v2-touch-controls p { font-size:10px; } .v2-scratch-toggle { font-size:10px; } .v2-globe-tools p { max-width:65%; } }
 
@@ -351,7 +351,7 @@
 .v2-globe-options { display: flex; align-items: center; }
 .v2-globe-options button { display: flex; align-items: center; gap: 6px; padding: 5px 0 5px 10px; background: none; border: 0; color: #819f90; font: 9px monospace; letter-spacing: .07em; }
 .v2-globe-options button[aria-pressed="true"] { color: #b4ccbb; }
-.v2-record-topline > .v2-globe-options { display: flex !important; }
+.v2-record-topline > .v2-globe-options { margin-left:auto; z-index:1; }
 
 /* Fine-pointer loading indicator; the normal cursor remains for touch and until a mouse is observed. */
 .v2-loading-cursor { position: fixed; left: 0; top: 0; z-index: 200; width: 0; height: 0; pointer-events: none; color: #c7f483; }
@@ -607,8 +607,27 @@
 }
 @media(max-width:360px) { .v2-views .v2-brand img { width:88px; } }
 
-/* Ground-sound samples and their legend share the orbit display's dark background. */
-.v2-climate-key { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; margin:4px 0; color:#cfddd9; font:10px/1.3 monospace; }
+/* Keep the same space through OFF, sampling and the four ground-sound labels. */
+.v2-record-topline, .v2-inspect-earth > .v2-mode-row { container-type:inline-size; }
+.v2-inspect-earth > .v2-mode-row { flex-wrap:wrap; row-gap:0; }
+.v2-layer-state { min-width:calc(3ch + .21em); text-align:left; }
+.v2-climate-key { display:flex; flex:0 0 210px; min-height:17px; align-items:center; gap:12px; color:#cfddd9; font:10px/1.3 monospace; letter-spacing:normal; white-space:nowrap; }
+.v2-climate-key[aria-hidden="true"] { visibility:hidden; }
+@container (min-width: 450px) and (max-width: 550px) {
+  .v2-record-topline > span { letter-spacing:.04em; }
+  .v2-record-topline > .v2-climate-key { flex-basis:168px; gap:7px; font-size:9px; }
+  .v2-globe-options button { font-size:8px; padding-left:6px; gap:3px; }
+}
+@container (width < 450px) {
+  .v2-record-topline > .v2-climate-key { order:1; flex-basis:100%; }
+}
+@container (max-width: 430px) {
+  .v2-mode-row > .v2-climate-key { order:1; flex-basis:100%; }
+}
+@container (max-width: 350px) {
+  .v2-record-topline > span { font-size:8px; letter-spacing:.04em; }
+  .v2-globe-options button { font-size:8px; padding-left:6px; gap:3px; }
+}
 .v2-climate-key span, .v2-map-controls button:has(svg) { display:inline-flex; align-items:center; gap:5px; }
 .v2-climate-key i { width:7px; height:7px; background:currentColor; border-radius:2px; box-shadow:0 0 5px currentColor; }
 .groove-v2 button.v2-style-switch { position:relative; isolation:isolate; display:inline-grid; grid-template-columns:1fr 1fr; align-items:center; min-width:118px; min-height:34px; padding:3px; border:1px solid #85b99b66; border-radius:100px; background:#0c1916; color:#98b3a3; font:10px/1 monospace; letter-spacing:.05em; }
@@ -619,6 +638,12 @@
 .v2-mix-choice > .v2-style-switch { margin-top:6px; }
 @media(max-width:700px) {
   .v2-primary-controls .v2-mix-choice .v2-style-switch { min-height:44px; width:100%; margin:0; }
-  .v2-record-topline { flex-wrap:wrap; align-items:center; }
 }
 @media(prefers-reduced-motion:reduce) { .v2-style-switch::before { transition:none; } }
+
+/* Native cursors keep the PV artwork aligned with the pointer during a drag. */
+@media (any-pointer:fine) {
+  .v2-views, .groove-v2, .v2-views button:disabled { cursor:url("/cursors/arrow.svg") 2 2, default; }
+  .v2-views :is(button:enabled, a[href], summary, input[type="checkbox"], select):not([aria-disabled="true"]),
+  .groove-v2 :is(button:enabled, a[href], summary):not([aria-disabled="true"]) { cursor:url("/cursors/point.svg") 12 3, pointer; }
+}
